@@ -17,7 +17,7 @@ release = 'v1.0 (Cedar)'
 extensions = [
     'sphinx.ext.autodoc',
     'sphinx.ext.intersphinx',
-    'sphinx_llm.txt',  # writes llms.txt, llms-full.txt and per-page .md into the HTML build
+    'sphinx_llm.txt',
 ]
 
 intersphinx_mapping = {
