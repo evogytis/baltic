@@ -1,0 +1,59 @@
+version: 2
+
+# Minor and patch updates arrive monthly, grouped into a single PR per ecosystem.
+# Major updates arrive once a year (1 January), grouped into a single PR per ecosystem.
+#
+# Dependabot does not allow two blocks with the same ecosystem and directory, so each
+# yearly block spells its directory differently ("/.github/workflows" vs "/",
+# "/docs/" vs "/docs") while pointing at the same files.
+
+updates:
+  # GitHub Actions used in .github/workflows
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 14
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/.github/workflows"
+    schedule:
+      interval: "yearly"
+    groups:
+      major:
+        update-types: ["major"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
+
+  # Pinned documentation build requirements (docs/requirements.txt)
+  - package-ecosystem: "pip"
+    directory: "/docs"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 14
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: "pip"
+    directory: "/docs/"
+    schedule:
+      interval: "yearly"
+    groups:
+      major:
+        update-types: ["major"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
