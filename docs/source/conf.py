@@ -17,6 +17,7 @@ release = 'v1.0 (Cedar)'
 extensions = [
     'sphinx.ext.autodoc',
     'sphinx.ext.intersphinx',
+    'sphinx_llm.txt',
 ]
 
 intersphinx_mapping = {
@@ -45,3 +46,9 @@ html_css_files = ['copybutton.css']
 html_js_files = ['copybutton.js']
 
 # Let ``furo`` use its built-in sidebar configuration.
+
+# -- sphinx-llm (llms.txt) ---------------------------------------------------
+# https://github.com/NVIDIA/sphinx-llm
+
+llms_txt_description = 'baltic is a Python library for parsing, manipulating, and visualizing phylogenetic trees.'
+llms_txt_full_build = True  # off by default; also emit llms-full.txt
