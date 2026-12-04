@@ -170,8 +170,10 @@ def load_newick(treePath,
         If ``True``, sort branches after parsing.
 
     setNodes : bool, default=False
-        If ``True``, propagate absolute times to internal nodes when date
-        information is available. Only consulted when *absoluteTime* is ``True``.
+        If ``True``, propagate absolute times to internal nodes by calibrating
+        the tree against the most recent exact tip date. Only valid for
+        ``treeType='time'``, and only consulted when *absoluteTime* is ``True``;
+        see :func:`process_tip_dates`.
 
     **Returns**
 
@@ -230,7 +232,7 @@ def load_nexus(treePath,
                 variableDate=True,
                 absoluteTime=True,
                 sortBranches=True,
-                setNodes=True):
+                setNodes=None):
     """
     Load a tree from a Nexus file or file-like object.
 
@@ -291,14 +293,12 @@ def load_nexus(treePath,
     sortBranches : bool, default=True
         If ``True``, sort branches after parsing.
 
-    setNodes : bool, default=True
-        Intended to propagate absolute times to internal nodes.
-
-        .. warning::
-
-           This argument currently has no effect: it is accepted but not passed on
-           to :func:`process_tip_dates`, which applies its own default of ``True``.
-           Call :func:`process_tip_dates` directly if you need ``setNodes=False``.
+    setNodes : bool or None, default=None
+        Whether to propagate absolute times to internal nodes, passed on to
+        :func:`process_tip_dates`. ``None`` does so for ``treeType='time'`` and
+        dates only the tips for ``treeType='divergence'``; ``True`` with a
+        divergence tree raises :class:`ValueError`. Only consulted when
+        *absoluteTime* is ``True``.
 
     **Returns**
 
@@ -313,6 +313,10 @@ def load_nexus(treePath,
     KeyError
         Via :func:`process_tip_dates`, if any tip name fails *tipRegex* while
         *absoluteTime* is ``True``.
+
+    ValueError
+        Via :func:`process_tip_dates`, if *setNodes* is ``True`` for a
+        divergence tree.
 
     **Examples**
 
@@ -369,7 +373,7 @@ def load_nexus(treePath,
         ll.rename_tips(tips) ## renames tips from numbers to actual names
         ll.tipMap = tips
     if absoluteTime:
-        process_tip_dates(tree = ll, tipRegex = tipRegex, dateFmt = dateFmt, variableDate = variableDate)
+        process_tip_dates(tree = ll, tipRegex = tipRegex, dateFmt = dateFmt, variableDate = variableDate, setNodes = setNodes)
 
     if isinstance(treePath,str):
         handle.close()
@@ -557,7 +561,7 @@ def load_JSON(jsonObject, treeType, jsonTranslation=None, sort=True, stats=True)
     return ll, json_meta
 
 
-def process_tip_dates(tree, tipRegex, dateFmt, variableDate, setNodes=True):
+def process_tip_dates(tree, tipRegex, dateFmt, variableDate, setNodes=None):
     """
     Extract sampling dates from tip labels and assign absolute times.
 
@@ -588,11 +592,13 @@ def process_tip_dates(tree, tipRegex, dateFmt, variableDate, setNodes=True):
         Whether partially specified dates should be interpreted with
         uncertainty ranges.
 
-    setNodes : bool, default=True
+    setNodes : bool or None, default=None
         If ``True``, assign absolute times to internal nodes as well as tips, by
-        calibrating the whole tree against the most recent exact tip date. If
-        ``False``, only tips receive an ``absoluteTime``, taken from their own
-        parsed date.
+        calibrating the whole tree against the most recent exact tip date. This
+        needs branch lengths in units of time, so it is only valid for a tree
+        with ``treeType='time'``. If ``False``, only tips receive an
+        ``absoluteTime``, taken from their own parsed date. ``None`` means
+        ``True`` for time trees and ``False`` for divergence trees.
 
     **Returns**
 
@@ -604,6 +610,11 @@ def process_tip_dates(tree, tipRegex, dateFmt, variableDate, setNodes=True):
     AssertionError
         If no tip name yielded a date, with a message naming the regex and format
         that were tried.
+
+    ValueError
+        If *setNodes* is ``True`` and the tree's ``treeType`` is not ``'time'``:
+        divergence heights are in substitutions per site, not years, so they
+        cannot place nodes in time.
 
     KeyError
         If some, but not all, tip names matched *tipRegex* (see the warning above).
@@ -617,6 +628,11 @@ def process_tip_dates(tree, tipRegex, dateFmt, variableDate, setNodes=True):
     >>> all(tip.absoluteTime is not None for tip in ll.get_external())
     True
     """
+    if setNodes is None:
+        setNodes = tree.treeType == 'time'
+    elif setNodes and tree.treeType != 'time':
+        raise ValueError(f"setNodes=True needs a tree with treeType='time', got treeType={tree.treeType!r}: its branch lengths are not in units of time, so only tips can be dated. Use setNodes=False or None.")
+
     tipDates = []
     tipNames = []
     tipDateUncertainties = {}
@@ -637,7 +653,7 @@ def process_tip_dates(tree, tipRegex, dateFmt, variableDate, setNodes=True):
     assert len(tipDates) > 0, f'Regular expression failed to find tip dates in tip names, review regex pattern or set absoluteTime option to False.\nFirst tip name encountered: {tipNames[0]}\nDate regex set to: {tipRegex}\nExpected date format: {dateFmt}'
 
     if setNodes:
-        tree.set_absolute_time(max(tipDates), justLeaves=True if tree.treeType == 'divergence' else False)
+        tree.set_absolute_time(max(tipDates))
     else:
         for k in tree.get_external():
             mean, interval = tipDateUncertainties[k.name]
