@@ -1,0 +1,27 @@
+--- a/baltic/tree.py
++++ b/baltic/tree.py
+@@ -11,6 +11,7 @@
+     Default logger which will be passed to other ``baltic`` functions.
+ """
+ import copy
++import itertools
+ import math
+ import logging
+ import random
+@@ -1811,6 +1812,7 @@
+ 
+         logger.debug("Drawing tree with default widths (1 unit for leaf objects, width+1 for clades)")
+         skips = [1 if isinstance(x, Leaf) else x.width + 1 for x in order]
++        suffixSkips = list(itertools.accumulate(reversed(skips)))[::-1]  ## suffixSkips[i] == sum(skips[i:]), computed once
+ 
+         for k in self.Objects:  ## reset coordinates for all objects
+             k.x = None
+@@ -1821,7 +1823,7 @@
+             x = k.height  ## x position is height
+             y_idx = nameOrder[k.name]  ## assign y index
+             y = (
+-                sum(skips[y_idx:]) - skips[y_idx] / 2.0
++                suffixSkips[y_idx] - skips[y_idx] / 2.0
+             )  ## sum across skips to find y position
+ 
+             k.x = x  ## set x and y coordinates

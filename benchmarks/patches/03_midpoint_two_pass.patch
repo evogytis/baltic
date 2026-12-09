@@ -1,0 +1,46 @@
+--- a/baltic/tree.py
++++ b/baltic/tree.py
+@@ -983,18 +983,33 @@
+         # Identify the largest pairwise distance
+         maxDistance = 0.0
+ 
+-        for tip in self.get_external():  ## iterate over tips
++        ## O(n) replacement for the per-tip rerooting loop: the largest pairwise tip distance (the
++        ## diameter) is found with two breadth-first passes over the unrooted tree without changing it.
++        tips = self.get_external()
+ 
+-            self.reroot(branch=tip, branchFrac=0.0, fixSingletons=fixSingletons)
+-            self.traverse_tree()  ## set heights
++        def farthestTip(source):
++            ## returns (distance, tip) for the tip farthest from source, walking parent and child edges
++            dist = {id(source): 0.0}
++            stack = [source]
++            best, bestTip = 0.0, source
++            while stack:
++                v = stack.pop()
++                d = dist[id(v)]
++                neighbours = [(c, c.length) for c in getattr(v, 'children', ())]  ## leaves have no children attribute
++                if v is not self.root and v.parent is not None:
++                    neighbours.append((v.parent, v.length))
++                for nb, edge in neighbours:
++                    if id(nb) not in dist:
++                        dist[id(nb)] = d + edge
++                        stack.append(nb)
++                        if nb.is_leaf() and d + edge > best:
++                            best, bestTip = d + edge, nb
++            return best, bestTip
+ 
+-            highestTip = sorted(self.get_external(), key=lambda k: k.height)[-1]
+-            newMax = highestTip.height
+-            if newMax > maxDistance:  ## check if current height is bigger
+-                tip1 = tip
+-                tip2 = highestTip
+-                maxDistance = newMax
+-                # logger.info(f'setting {tip2.name} as current highest tip at height {max_distance}')
++        _, endA = farthestTip(tips[0])
++        maxDistance, endB = farthestTip(endA)
++        order = {id(k): i for i, k in enumerate(tips)}
++        tip1, tip2 = (endA, endB) if order[id(endA)] < order[id(endB)] else (endB, endA)
+ 
+         # TODO: make sure that tip1 and tip2 always get assigned
+         logger.debug(f"Midpoint rooting: Rooting on highest tip under current topology ({tip1.name}).")
