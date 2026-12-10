@@ -11,6 +11,7 @@ logger : ``logging.Logger``
     Default logger which will be passed to other ``baltic`` functions.
 """
 import copy
+import itertools
 import math
 import logging
 import random
@@ -982,18 +983,33 @@ class Tree: ## tree class
         # Identify the largest pairwise distance
         maxDistance = 0.0
 
-        for tip in self.get_external():  ## iterate over tips
+        ## O(n) replacement for the per-tip rerooting loop: the largest pairwise tip distance (the
+        ## diameter) is found with two breadth-first passes over the unrooted tree without changing it.
+        tips = self.get_external()
 
-            self.reroot(branch=tip, branchFrac=0.0, fixSingletons=fixSingletons)
-            self.traverse_tree()  ## set heights
+        def farthestTip(source):
+            ## returns (distance, tip) for the tip farthest from source, walking parent and child edges
+            dist = {id(source): 0.0}
+            stack = [source]
+            best, bestTip = 0.0, source
+            while stack:
+                v = stack.pop()
+                d = dist[id(v)]
+                neighbours = [(c, c.length) for c in getattr(v, 'children', ())]  ## leaves have no children attribute
+                if v is not self.root and v.parent is not None:
+                    neighbours.append((v.parent, v.length))
+                for nb, edge in neighbours:
+                    if id(nb) not in dist:
+                        dist[id(nb)] = d + edge
+                        stack.append(nb)
+                        if nb.is_leaf() and d + edge > best:
+                            best, bestTip = d + edge, nb
+            return best, bestTip
 
-            highestTip = sorted(self.get_external(), key=lambda k: k.height)[-1]
-            newMax = highestTip.height
-            if newMax > maxDistance:  ## check if current height is bigger
-                tip1 = tip
-                tip2 = highestTip
-                maxDistance = newMax
-                # logger.info(f'setting {tip2.name} as current highest tip at height {max_distance}')
+        _, endA = farthestTip(tips[0])
+        maxDistance, endB = farthestTip(endA)
+        order = {id(k): i for i, k in enumerate(tips)}
+        tip1, tip2 = (endA, endB) if order[id(endA)] < order[id(endB)] else (endB, endA)
 
         # TODO: make sure that tip1 and tip2 always get assigned
         logger.debug(f"Midpoint rooting: Rooting on highest tip under current topology ({tip1.name}).")
@@ -1811,6 +1827,7 @@ class Tree: ## tree class
 
         logger.debug("Drawing tree with default widths (1 unit for leaf objects, width+1 for clades)")
         skips = [1 if isinstance(x, Leaf) else x.width + 1 for x in order]
+        suffixSkips = list(itertools.accumulate(reversed(skips)))[::-1]  ## suffixSkips[i] == sum(skips[i:]), computed once
 
         for k in self.Objects:  ## reset coordinates for all objects
             k.x = None
@@ -1821,7 +1838,7 @@ class Tree: ## tree class
             x = k.height  ## x position is height
             y_idx = nameOrder[k.name]  ## assign y index
             y = (
-                sum(skips[y_idx:]) - skips[y_idx] / 2.0
+                suffixSkips[y_idx] - skips[y_idx] / 2.0
             )  ## sum across skips to find y position
 
             k.x = x  ## set x and y coordinates

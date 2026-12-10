@@ -154,7 +154,7 @@ def make_tree(data, treeType, tre=None):
                 logger.debug(f'origin of {match.group(1)} not identified yet')
             i+=len(match.group())-1
 
-        match=re.match(r'(\:)*\[(&[A-Za-z\_\-{}\,0-9\.\%=\"\'\+!# :\/\(\)\&]+)\]',data[i:])## look for MCC comments
+        match=re.compile(r'(\:)*\[(&[A-Za-z\_\-{}\,0-9\.\%=\"\'\+!# :\/\(\)\&]+)\]').match(data,i)## look for MCC comments
         if match:
             logger.debug(f'{i} comment: {match.group(2)}')
             comment=match.group(2)
@@ -213,7 +213,7 @@ def make_tree(data, treeType, tre=None):
             i+=len(match.group()) ## advance in tree string by however many characters it took to encode labels
 
         # match=re.match(r'([A-Za-z\_\-0-9\.]+)(\:|\;)',data[i:])## look for old school node labels
-        match=re.match(r'([A-Za-z\_\-0-9\.\/]+)(\:|\;|\[)',data[i:])## look for old school node labels
+        match=re.compile(r'([A-Za-z\_\-0-9\.\/]+)(\:|\;|\[)').match(data,i)## look for old school node labels
 
         if match:
             logger.debug(f'old school comment found: {match.group(1)}')
