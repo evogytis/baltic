@@ -38,6 +38,12 @@ def make_tree(data, treeType, tre=None):
        the tree ultrametric with a height of 1.0, and a warning is logged. The
        lengths in the resulting tree are therefore invented, not parsed.
 
+    .. note::
+
+       If only *some* branches have lengths, the branches without one are set to
+       ``0.0`` (no rewriting is done) and a warning giving the number of affected
+       branches is logged. An explicit ``:0`` is not counted as missing.
+
     **Parameters**
 
     data : str
@@ -85,6 +91,7 @@ def make_tree(data, treeType, tre=None):
         tre=Tree(treeType)
     i=0 ## is an adjustable index along the tree string, it is incremented to advance through the string
     storedI=None ## store the i at the end of the loop, to make sure we haven't gotten stuck somewhere in an infinite loop
+    branchesWithLength=set() ## ids of branches given an explicit length in the string, used to detect partial branch lengths
 
     while i < len(data): ## while there's characters left in the tree string - loop away
         if storedI == i: logger.debug(f'{i} >{data[i]}<')
@@ -225,6 +232,7 @@ def make_tree(data, treeType, tre=None):
         if micromatch is not None:
             logger.debug(f'adding branch length ({i}) {float(micromatch.group(2))}')
             tre.curNode.length=float(micromatch.group(2)) ## set branch length of current node
+            branchesWithLength.add(id(tre.curNode)) ## remember that this branch's length was read from the string
             i+=len(micromatch.group()) ## advance in tree string by however many characters it took to encode branch length
 
         if data[i] == ',' or data[i] == ')': ## look for bifurcations or clade ends
@@ -255,6 +263,12 @@ def make_tree(data, treeType, tre=None):
                     k.length = (k.height - k.parent.height) if k.parent else 0.0
 
                 tre.traverse_tree()
+
+            else: ## at least one non-zero length: check whether any non-root branch had no length at all
+                missing=[k for k in tre.Objects if k is not tre.root and id(k) not in branchesWithLength] ## root has a placeholder parent, so test identity instead
+                if len(missing) > 0:
+                    ## Report counts only, not tip names, since names can be sensitive identifiers.
+                    logger.warning(f"Partial branch lengths: {len(missing)} of {len(tre.Objects)-1} non-root branches have no length in the tree string and were set to 0.0")
 
             return tre
 

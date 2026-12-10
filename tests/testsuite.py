@@ -55,5 +55,59 @@ class test_parsers(unittest.TestCase):
         tree.treeStats()
         pass
 
+class test_partial_branch_lengths(unittest.TestCase):
+    """make_tree warns, with counts, when only some branches have lengths."""
+
+    LOGGER = 'baltic'  ## baltic.py binds its logger to "baltic", not "baltic.baltic"
+
+    def _warnings(self, newick):
+        """Parse newick and return (tree, list of WARNING messages from the parser)."""
+        with self.assertLogs(self.LOGGER, level='WARNING') as cm:
+            tree = bt.make_tree(newick, treeType='time')
+            ## assertLogs fails if nothing is logged, so emit a sentinel to allow "no warnings" cases
+            import logging
+            logging.getLogger(self.LOGGER).warning('sentinel')
+        return tree, [m for m in cm.output if 'sentinel' not in m]
+
+    def test_plain_newick_missing_tip_length(self):
+        tree, warns = self._warnings('((A:1,B):1,C:2);')
+        assert len(warns) == 1 and 'Partial branch lengths: 1 of 4' in warns[0], warns
+        b = [k for k in tree.get_external() if k.name == 'B'][0]
+        assert b.length == 0.0
+
+    def test_beast_annotations_missing_tip_length(self):
+        _, warns = self._warnings('((A[&rate=1.5]:1.0,B[&rate=1.2])[&posterior=0.9]:0.5,C[&rate=0.8]:1.5)[&posterior=1.0];')
+        assert len(warns) == 1 and 'Partial branch lengths: 1 of 4' in warns[0], warns
+
+    def test_beast_annotations_missing_internal_length(self):
+        _, warns = self._warnings('((A[&rate=1.5]:1.0,B[&rate=1.2]:1.0)[&posterior=0.9],C[&rate=0.8]:1.5)[&posterior=1.0];')
+        assert len(warns) == 1 and 'Partial branch lengths: 1 of 4' in warns[0], warns
+
+    def test_beast_integer_tips_missing_length(self):
+        _, warns = self._warnings('((1[&rate=1.5]:1.0,2[&rate=1.2])[&posterior=0.9]:0.5,3[&rate=0.8]:1.5)[&posterior=1.0];')
+        assert len(warns) == 1 and 'Partial branch lengths: 1 of 4' in warns[0], warns
+
+    def test_beast_annotations_all_lengths_no_warning(self):
+        _, warns = self._warnings('((A[&rate=1.5]:1.0,B[&rate=1.2]:1.0)[&posterior=0.9]:0.5,C[&rate=0.8]:1.5)[&posterior=1.0];')
+        assert warns == [], warns
+
+    def test_explicit_zero_length_not_counted_missing(self):
+        _, warns = self._warnings('((A[&rate=1.5]:0.0,B[&rate=1.2]:1.0)[&posterior=0.9]:0.5,C[&rate=0.8]:1.5)[&posterior=1.0];')
+        assert warns == [], warns
+
+    def test_no_lengths_uses_rewrite_not_partial_warning(self):
+        _, warns = self._warnings('((A[&rate=1.5],B[&rate=1.2])[&posterior=0.9],C[&rate=0.8])[&posterior=1.0];')
+        assert len(warns) == 1 and 'All branch lengths 0.0' in warns[0], warns
+
+    def test_committed_beast_fixtures_no_warning(self):
+        import logging
+        for path, kw in [('./tests/data/miniFluB.mcc.tree', {'tipRegex': '_([0-9-]+)'}),
+                         ('./tests/data/MERS.mcc.tree', {})]:
+            with self.assertLogs('baltic', level='WARNING') as cm:
+                logging.getLogger('baltic').warning('sentinel')
+                bt.load_nexus(path, treeType='time', **kw)
+            real = [m for m in cm.output if 'sentinel' not in m]
+            assert real == [], (path, real)
+
 if __name__ == '__main__':
     unittest.main()
