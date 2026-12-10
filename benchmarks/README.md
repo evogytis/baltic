@@ -63,5 +63,5 @@ build, synthetic trees, one tree per shape and size (the intervals measure timin
 **Tools.** `build_conditions.sh` (`make conditions`) builds the eight package copies; `make_schedule.py` (`make schedules`) writes the seeded run
 schedule; `run_replicated.py` runs it (one process per run, bounded pool, watchdog that kills an operation overrunning its limit, resume after
 interruption); `calibrate_concurrency.py` (`make calibrate`) measures how much running several processes at once slows a memory-bound job;
-`analyze_replicated.ipynb` produces the tables and figures in `out/figures/replicated/`. The fixes themselves are in `patches/`; `make bench-fixed`
+`analyze_replicated.ipynb` produces the tables and figures in `out/figures/replicated/`. The three fixes are now applied to `baltic/` itself; `patches/` keeps them as separate files so each can be switched on or off, and the scripts build the "original" from commit `e357bd55` (the last commit before the fixes), not from the current library; `make bench-fixed`
 re-runs the single-run benchmark against all three, and `profile_ops.py` is the cProfile helper (see `PROFILING.md`).

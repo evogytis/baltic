@@ -3,7 +3,7 @@ Write the randomised schedule for the replicated experiment (``EXPERIMENT_DESIGN
 
 One schedule row is one worker process: a (tree, condition, replicate) with the list of
 operations that worker times. Conditions are ``ABC`` patch codes (A = slice fix, B =
-suffix-sum fix, C = two-pass rooting; ``000`` is the committed code). The row set follows
+suffix-sum fix, C = two-pass rooting; ``000`` is the original code, before the fixes entered the library). The row set follows
 the "Conditions run for each operation" table of the design, plus the null-effect check
 (all eight conditions, every operation, coalescent trees of 1,000 and 3,162 tips).
 

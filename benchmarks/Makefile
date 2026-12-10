@@ -19,14 +19,15 @@ bench-1e6: trees
 bench-mem: trees
 	$(PY) run_benchmarks.py --tracemalloc --label mem --max-n 10000
 
-# The three tested fixes (patches/*.patch) applied to a copy of the *committed* ../baltic (HEAD),
-# so uncommitted edits in the working tree do not leak in; the repo itself is untouched.
+# The three tested fixes (patches/*.patch) applied to a copy of ../baltic as it was before the fixes entered the library (BASELINE_REV),
+# so neither the current library nor uncommitted edits in the working tree leak in; the repo itself is untouched.
 # Re-extracting overwrites any patched files with the originals, so the target is repeatable.
 FIXED_PKG = out/fixed_pkg
+BASELINE_REV ?= e357bd55
 .PHONY: fixed-pkg bench-fixed
 fixed-pkg:
 	mkdir -p out/fixed_pkg
-	git -C .. archive HEAD baltic | tar -x -C out/fixed_pkg
+	git -C .. archive $(BASELINE_REV) baltic | tar -x -C out/fixed_pkg
 	cd out/fixed_pkg && for p in $$(ls ../../patches/*.patch); do patch -p1 < $$p || exit 1; done
 
 # Same grid and caps as `bench` + `bench-1e6`, against the fixed copy, then rooting beyond its old cap.
