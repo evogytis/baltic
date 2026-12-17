@@ -1786,11 +1786,20 @@ def plot_root_to_tip(ax, tree,
     return (outliers, slope, intercept, residuals)
 
 
-def plot_skygrid(ax, logFile, burnin=None, mostRecent=None, hpdLvl=0.95, orientation='horizontal', logAxis=True, plotRootHPD=True, **kwargs):
+def plot_skygrid(ax, logFile, burnin=None, mostRecent=None, hpdLvl=0.95, orientation='horizontal', logAxis=True, plotRootHPD=True, cutoff=None, gridPoints=None, **kwargs):
     """
     Plot a BEAST skygrid trajectory from a tab-delimited log file.
 
     HPD intervals are summarized with :func:`baltic.bt_utils.hpd`.
+
+    A skygrid with ``M`` grid points has ``M + 1`` population sizes
+    (``skygrid.logPopSize1`` ... ``skygrid.logPopSize{M+1}``). Population size
+    ``i`` is plotted at height ``0`` for ``i = 1`` and at grid point ``i - 1``
+    otherwise, with heights measured back in time from the most recent tip.
+    By default the grid points are taken to be evenly spaced between the most
+    recent tip and the cutoff, read from the ``skygrid.cutOff`` column of the
+    log. When the log has no such column (e.g. when grid points were specified
+    externally in the XML) pass either *cutoff* or *gridPoints*.
 
     **Parameters**
 
@@ -1810,6 +1819,20 @@ def plot_skygrid(ax, logFile, burnin=None, mostRecent=None, hpdLvl=0.95, orienta
         If ``True``, use a logarithmic axis for population size.
     plotRootHPD : bool, default=True
         If ``True``, draw the HPD interval for the root date.
+    cutoff : float, optional
+        Skygrid cutoff (height of the last grid point, in years before the
+        most recent tip). Grid points are evenly spaced between ``0`` and
+        *cutoff*. Required if the log has no ``skygrid.cutOff`` column and
+        *gridPoints* is not given; must agree with the log if it has one.
+        Cannot be combined with *gridPoints*.
+    gridPoints : sequence of float, optional
+        Explicit grid point heights (years before the most recent tip), for
+        unevenly spaced grids. Either the ``M`` grid points as given to BEAST
+        (one fewer than the number of population sizes), or the same list
+        with a leading ``0`` (as many values as population sizes). Values must
+        be strictly increasing and positive (apart from the leading ``0``).
+        If the log has a ``skygrid.cutOff`` column, the last grid point must
+        match it.
     \\*\\*kwargs : dict, optional
         Additional keyword arguments forwarded to the plotting primitives.
 
@@ -1824,6 +1847,8 @@ def plot_skygrid(ax, logFile, burnin=None, mostRecent=None, hpdLvl=0.95, orienta
     >>> from baltic import curonia
     >>> fig, ax = plt.subplots()
     >>> curonia.plot_skygrid(ax, "skygrid.log", burnin=1000000, mostRecent=2024.0)  # doctest: +SKIP
+    <...Axes...>
+    >>> curonia.plot_skygrid(ax, "skygrid.log", gridPoints=[0.1, 0.25, 0.5, 1.0, 2.0])  # doctest: +SKIP
     <...Axes...>
     """
     localKwargs = dict(kwargs)
@@ -1853,8 +1878,11 @@ def plot_skygrid(ax, logFile, burnin=None, mostRecent=None, hpdLvl=0.95, orienta
     reader = csv.DictReader((line for line in handle if line.startswith('#') == False), delimiter = '\t')
     header = reader.fieldnames
 
+    assert cutoff is None or gridPoints is None, "Provide either cutoff or gridPoints, not both"
+    assert cutoff is None or (isinstance(cutoff, (float, int)) and not isinstance(cutoff, bool) and cutoff > 0), f"cutoff value '{cutoff}' not recognised. Must be a positive float or int"
     assert any(k.startswith('skygrid.logPopSize') for k in header), "Missing skygrid.logPopSize columns"
-    assert 'skygrid.cutOff' in header, "Missing skygrid.cutOff column"
+    logHasCutoff = 'skygrid.cutOff' in header
+    assert logHasCutoff or cutoff is not None or gridPoints is not None, "Missing skygrid.cutOff column; provide cutoff or gridPoints"
 
     def compute_skygrid_interval(lineDict):
         """
@@ -1885,7 +1913,7 @@ def plot_skygrid(ax, logFile, burnin=None, mostRecent=None, hpdLvl=0.95, orienta
 
     skygrid = {key: [] for key in skygridPopSizes}
     rootAge = []
-    cutoff = None
+    logCutoff = None
 
     storeMostRecent = None
 
@@ -1902,16 +1930,35 @@ def plot_skygrid(ax, logFile, burnin=None, mostRecent=None, hpdLvl=0.95, orienta
                 assert mostRecentDate == storeMostRecent, f"Estimated recent date ({mostRecentDate}) differs from previous MCMC state ({storeMostRecent}). This can happen when tip dates sampled during MCMC become the most recent tip dates. Check the XML that produced the log file."
             rootAge.append(rootAgeParam)
 
-            if cutoff is None:
-                cutoff = float(l['skygrid.cutOff'])
+            if logHasCutoff and logCutoff is None:
+                logCutoff = float(l['skygrid.cutOff'])
 
             storeMostRecent = mostRecentDate
     handle.close()
 
-    start = mostRecentDate - cutoff
+    nPopSizes = len(skygridPopSizes)
+
+    if gridPoints is not None:
+        heights = np.asarray(gridPoints, dtype=float)
+        assert heights.ndim == 1, "gridPoints must be a one-dimensional sequence of numbers"
+        if len(heights) == nPopSizes - 1:
+            heights = np.concatenate(([0.0], heights))
+        assert len(heights) == nPopSizes, f"gridPoints has {len(gridPoints)} values, but the log has {nPopSizes} population sizes. Expected {nPopSizes - 1} grid points (or {nPopSizes} with a leading 0)"
+        assert heights[0] == 0.0, f"gridPoints with {nPopSizes} values must start at 0, got {heights[0]}"
+        assert np.all(np.isfinite(heights)), "gridPoints must be finite"
+        assert np.all(np.diff(heights) > 0), "gridPoints must be strictly increasing and positive"
+        if logCutoff is not None:
+            assert np.isclose(heights[-1], logCutoff), f"Last grid point ({heights[-1]}) does not match skygrid.cutOff in log ({logCutoff})"
+    else:
+        if cutoff is None:
+            cutoff = logCutoff
+        elif logCutoff is not None:
+            assert np.isclose(cutoff, logCutoff), f"cutoff ({cutoff}) does not match skygrid.cutOff in log ({logCutoff})"
+        heights = np.linspace(0.0, cutoff, nPopSizes)
+
     end = mostRecentDate
 
-    xs = np.linspace(start, end, len(skygridPopSizes))
+    xs = end - heights[::-1]
 
     ys = [np.pow(np.e, np.mean(skygrid[key])) for key in skygridPopSizes[::-1]]
     y_lower, y_upper = zip(*[np.pow(np.e, hpd(skygrid[key], hpdLvl)) for key in skygridPopSizes[::-1]])
