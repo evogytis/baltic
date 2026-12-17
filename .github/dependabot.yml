@@ -1,0 +1,30 @@
+version: 2
+
+updates:
+  # GitHub Actions used in .github/workflows. The workflows pin major tags (e.g. @v7),
+  # so the only updates Dependabot can propose here are new majors: check once a year.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "yearly"
+    cooldown:
+      default-days: 14
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Pinned documentation build requirements (docs/requirements.txt).
+  # Minor and patch updates are grouped into one monthly PR; major updates get their
+  # own grouped PR, only once the release is at least 90 days old.
+  - package-ecosystem: "pip"
+    directory: "/docs"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 14
+      semver-major-days: 90
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+      major:
+        update-types: ["major"]
