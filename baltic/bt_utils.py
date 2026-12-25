@@ -285,7 +285,10 @@ def decimal_to_calendar_date(timepoint,fmt='%Y-%m-%d'):
     rem = timepoint - year
 
     base = dt.datetime(year, 1, 1)
-    result = base + dt.timedelta(seconds=(base.replace(year=base.year + 1) - base).total_seconds() * rem)
+    seconds = (base.replace(year=base.year + 1) - base).total_seconds() * rem
+    # float error can leave the result a few microseconds short of midnight,
+    # which would print as the previous day
+    result = base + dt.timedelta(seconds=round(seconds, 3))
 
     return dt.datetime.strftime(result,fmt)
 
